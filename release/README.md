@@ -6,5 +6,5 @@ Install it with Glasshouse, the Homebrew Channel, or `ares-install`. It uses the
 (`com.limelight.webos`) as Moonlight TV, so it replaces an installed copy, and a Homebrew Channel
 update will put the stock version back.
 
-Apollo options are under Settings > Host > Apollo. The Server commands button appears in the
+Apollo options are under Settings > Host Settings > Apollo. The Server commands button appears in the
 streaming overlay when Apollo lists commands for this client.
