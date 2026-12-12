@@ -10,6 +10,9 @@
 #include "util/i18n.h"
 #include "logging.h"
 
+#include <stdint.h>
+#include <string.h>
+
 static void exit_streaming(lv_event_t *event);
 
 static void suspend_streaming(lv_event_t *event);
@@ -17,6 +20,16 @@ static void suspend_streaming(lv_event_t *event);
 static void open_keyboard(lv_event_t *event);
 
 static void toggle_vmouse(lv_event_t *event);
+
+static void open_server_commands(lv_event_t *event);
+
+static void server_commands_short_click_cb(lv_event_t *e);
+
+static void server_commands_click_cb(lv_event_t *e);
+
+static void server_commands_cancel_cb(lv_event_t *e);
+
+static void server_commands_deleted_cb(lv_event_t *e);
 
 static void hide_overlay(lv_event_t *event);
 
@@ -201,6 +214,7 @@ static void on_view_created(lv_fragment_t *self, lv_obj_t *view) {
     lv_obj_add_event_cb(controller->suspend_btn, suspend_streaming, LV_EVENT_CLICKED, self);
     lv_obj_add_event_cb(controller->kbd_btn, open_keyboard, LV_EVENT_CLICKED, self);
     lv_obj_add_event_cb(controller->vmouse_btn, toggle_vmouse, LV_EVENT_CLICKED, self);
+    lv_obj_add_event_cb(controller->servercmd_btn, open_server_commands, LV_EVENT_CLICKED, self);
     lv_obj_add_event_cb(controller->base.obj, hide_overlay, LV_EVENT_CLICKED, self);
     lv_obj_add_event_cb(controller->overlay, overlay_key_cb, LV_EVENT_KEY, controller);
     lv_obj_add_event_cb(controller->base.obj, hide_overlay, LV_EVENT_CANCEL, controller);
@@ -235,6 +249,10 @@ static void on_view_created(lv_fragment_t *self, lv_obj_t *view) {
 static void on_delete_obj(lv_fragment_t *self, lv_obj_t *view) {
     LV_UNUSED(view);
     streaming_controller_t *controller = (streaming_controller_t *) self;
+    if (controller->servercmd_menu) {
+        // Closing the msgbox triggers server_commands_deleted_cb, which clears the pointer
+        lv_msgbox_close(controller->servercmd_menu);
+    }
     if (controller->notice) {
         lv_obj_del(controller->notice);
     }
@@ -280,6 +298,102 @@ static void toggle_vmouse(lv_event_t *event) {
     session_toggle_vmouse(app->session);
 }
 
+static void transient_notice_hide_cb(lv_timer_t *timer) {
+    const char *message = timer->user_data;
+    streaming_controller_t *controller = current_controller;
+    // Only hide our own message; a connection warning may have replaced it
+    if (controller && strcmp(lv_label_get_text(controller->notice_label), message) == 0) {
+        streaming_notice_show(NULL);
+    }
+}
+
+static void transient_notice_show(const char *message) {
+    streaming_notice_show(message);
+    lv_timer_t *timer = lv_timer_create(transient_notice_hide_cb, 3000, (void *) message);
+    lv_timer_set_repeat_count(timer, 1);
+}
+
+static void open_server_commands(lv_event_t *event) {
+    streaming_controller_t *controller = lv_event_get_user_data(event);
+    int count = 0;
+    const char *commands = session_server_commands(controller->global->session, &count);
+    if (commands == NULL || count <= 0 || controller->servercmd_menu != NULL) {
+        return;
+    }
+    lv_obj_t *msgbox = lv_msgbox_create(NULL, locstr("Server commands"), NULL, NULL, false);
+    lv_obj_t *content = lv_msgbox_get_content(msgbox);
+    lv_obj_add_flag(content, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_set_flex_flow(content, LV_FLEX_FLOW_COLUMN);
+    lv_obj_add_event_cb(content, server_commands_cancel_cb, LV_EVENT_CANCEL, controller);
+    lv_obj_add_event_cb(content, server_commands_short_click_cb, LV_EVENT_SHORT_CLICKED, controller);
+    lv_obj_add_event_cb(content, server_commands_click_cb, LV_EVENT_CLICKED, controller);
+    lv_obj_add_event_cb(msgbox, server_commands_deleted_cb, LV_EVENT_DELETE, controller);
+
+    const char *cur = commands;
+    for (int i = 0; i < count && cur != NULL; i++) {
+        const char *end = strchr(cur, '\n');
+        size_t len = end ? (size_t) (end - cur) : strlen(cur);
+        char name[128];
+        if (len >= sizeof(name)) {
+            len = sizeof(name) - 1;
+        }
+        memcpy(name, cur, len);
+        name[len] = '\0';
+        lv_obj_t *btn = lv_list_add_btn(content, NULL, name[0] ? name : "(unnamed)");
+        lv_obj_add_flag(btn, LV_OBJ_FLAG_EVENT_BUBBLE);
+        // Index + 1, so NULL means Cancel
+        lv_obj_set_user_data(btn, (void *) (intptr_t) (i + 1));
+        cur = end ? end + 1 : NULL;
+    }
+    lv_obj_t *cancel_btn = lv_list_add_btn(content, NULL, locstr("Cancel"));
+    lv_obj_add_flag(cancel_btn, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_set_user_data(cancel_btn, NULL);
+    lv_obj_center(msgbox);
+    controller->servercmd_single_clicked = false;
+    controller->servercmd_menu = msgbox;
+}
+
+static void server_commands_short_click_cb(lv_event_t *e) {
+    streaming_controller_t *controller = lv_event_get_user_data(e);
+    controller->servercmd_single_clicked = true;
+}
+
+static void server_commands_click_cb(lv_event_t *e) {
+    streaming_controller_t *controller = lv_event_get_user_data(e);
+    lv_obj_t *target = lv_event_get_target(e);
+    lv_obj_t *content = lv_event_get_current_target(e);
+    // Ignore the click (or long press) that opened this menu, and clicks not on a list item
+    if (!controller->servercmd_single_clicked || target->parent != content) {
+        return;
+    }
+    intptr_t index = (intptr_t) lv_obj_get_user_data(target) - 1;
+    int count = 0;
+    const char *commands = session_server_commands(controller->global->session, &count);
+    lv_msgbox_close(content->parent);
+    if (index < 0 || commands == NULL) {
+        return;
+    }
+    int ret = session_exec_server_command(controller->global->session, (int) index);
+    if (ret == 0) {
+        transient_notice_show(locstr("Server command sent"));
+    } else if (ret == LI_ERR_UNSUPPORTED) {
+        transient_notice_show(locstr("Host doesn't support server commands"));
+    } else {
+        transient_notice_show(locstr("Failed to send server command"));
+    }
+}
+
+static void server_commands_cancel_cb(lv_event_t *e) {
+    lv_obj_t *target = lv_event_get_target(e);
+    if (target->parent != lv_event_get_current_target(e)) { return; }
+    lv_msgbox_close(lv_event_get_current_target(e)->parent);
+}
+
+static void server_commands_deleted_cb(lv_event_t *e) {
+    streaming_controller_t *controller = lv_event_get_user_data(e);
+    controller->servercmd_menu = NULL;
+}
+
 bool show_overlay(streaming_controller_t *controller) {
     if (overlay_showing) {
         return false;
@@ -293,6 +407,13 @@ bool show_overlay(streaming_controller_t *controller) {
     streaming_refresh_stats();
 
     app_stop_text_input(&controller->global->ui.input);
+
+    int servercmd_count = 0;
+    if (session_server_commands(controller->global->session, &servercmd_count) != NULL && servercmd_count > 0) {
+        lv_obj_clear_flag(controller->servercmd_btn, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(controller->servercmd_btn, LV_OBJ_FLAG_HIDDEN);
+    }
 
     update_buttons_layout(controller);
     return true;

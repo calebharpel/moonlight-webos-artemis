@@ -51,6 +51,10 @@ typedef struct app_settings_t {
     bool unsupported;
     bool quitappafter;
     bool viewonly;
+    /** Apollo: ask the host to create a virtual display matching the stream */
+    bool virtual_display;
+    /** Apollo: virtual display scale factor, in percent */
+    int scale_factor;
     bool absmouse;
     bool hardware_mouse;
     bool virtual_mouse;

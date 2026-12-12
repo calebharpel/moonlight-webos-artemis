@@ -28,5 +28,24 @@ static lv_obj_t *create_obj(lv_fragment_t *self, lv_obj_t *container) {
                                  "limited to 720p, 1080p or 4K. Framerate will be also limited to 30/60 FPS."),
                     false);
     pref_checkbox(view, locstr("Mute computer while streaming"), &app_configuration->localaudio, true);
+
+    pref_header(view, "Apollo");
+    pref_checkbox(view, locstr("Use virtual display"), &app_configuration->virtual_display, false);
+    pref_desc_label(view, locstr("Ask Apollo to create a virtual display that matches the stream's "
+                                 "resolution and frame rate. Requires Apollo with the SudoVDA driver; "
+                                 "other hosts ignore this."), false);
+    pref_title_label(view, locstr("Virtual display scale"));
+    static const pref_dropdown_int_entry_t scale_entries[] = {
+            {"100%", 100, true},
+            {"125%", 125},
+            {"150%", 150},
+            {"175%", 175},
+            {"200%", 200},
+            {"250%", 250},
+            {"300%", 300},
+    };
+    lv_obj_t *scale_dropdown = pref_dropdown_int(view, scale_entries, sizeof(scale_entries) / sizeof(*scale_entries),
+                                                 &app_configuration->scale_factor, NULL);
+    lv_obj_set_width(scale_dropdown, LV_PCT(100));
     return view;
 }

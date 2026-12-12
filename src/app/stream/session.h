@@ -58,6 +58,8 @@ typedef struct session_config_t {
     bool sops;
     bool view_only;
     bool local_audio;
+    bool virtual_display;
+    int scale_factor;
     bool hardware_mouse;
     bool vmouse;
     int touchpad_mode;
@@ -87,6 +89,17 @@ void session_stop_input(session_t *session);
 bool session_has_input(session_t *session);
 
 void session_toggle_vmouse(session_t *session);
+
+/**
+ * Apollo server commands available for this session, separated by '\n'.
+ * @return NULL when the host lists none
+ */
+const char *session_server_commands(session_t *session, int *count);
+
+/**
+ * Ask Apollo to run the server command at index. Returns 0 if the request was sent.
+ */
+int session_exec_server_command(session_t *session, int index);
 
 void session_screen_keyboard_opened(session_t *session);
 

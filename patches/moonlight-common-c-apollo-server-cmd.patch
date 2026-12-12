@@ -1,0 +1,54 @@
+diff --git a/src/ControlStream.c b/src/ControlStream.c
+index 2b5182e..9fb102a 100644
+--- a/src/ControlStream.c
++++ b/src/ControlStream.c
+@@ -2084,3 +2084,21 @@ bool LiGetHdrMetadata(PSS_HDR_METADATA metadata) {
+     *metadata = hdrMetadata;
+     return true;
+ }
++
++// Apollo protocol extension: ask the host to run one of its server commands.
++// cmdId is the index of the command in the host's serverinfo ServerCommand list.
++#define APOLLO_EXEC_SERVER_CMD_PTYPE 0x3000
++int LiSendExecServerCmd(uint8_t cmdId) {
++    uint8_t payload[4] = { cmdId, 0, 0, 0 };
++
++    // Only Sunshine-derived hosts (Apollo) over the encrypted ENet control stream understand this
++    if (!IS_SUNSHINE() || !encryptedControlStream || AppVersionQuad[0] < 5) {
++        return LI_ERR_UNSUPPORTED;
++    }
++    if (peer == NULL || stopping) {
++        return -1;
++    }
++
++    return sendMessageAndForget(APOLLO_EXEC_SERVER_CMD_PTYPE, sizeof(payload), payload,
++                                CTRL_CHANNEL_SERVERCTL, ENET_PACKET_FLAG_RELIABLE, false) ? 0 : -1;
++}
+diff --git a/src/Limelight-internal.h b/src/Limelight-internal.h
+index e1314c5..6f80e8f 100644
+--- a/src/Limelight-internal.h
++++ b/src/Limelight-internal.h
+@@ -61,6 +61,7 @@ extern uint32_t EncryptionFeaturesEnabled;
+ #define CTRL_CHANNEL_PEN          0x04
+ #define CTRL_CHANNEL_TOUCH        0x05
+ #define CTRL_CHANNEL_UTF8         0x06
++#define CTRL_CHANNEL_SERVERCTL    0x08 // Apollo protocol extension
+ #define CTRL_CHANNEL_GAMEPAD_BASE 0x10 // 0x10 to 0x1F by controller index
+ #define CTRL_CHANNEL_SENSOR_BASE  0x20 // 0x20 to 0x2F by controller index
+ #define CTRL_CHANNEL_COUNT        0x30
+diff --git a/src/Limelight.h b/src/Limelight.h
+index e622bea..2cbb701 100644
+--- a/src/Limelight.h
++++ b/src/Limelight.h
+@@ -569,6 +569,11 @@ const char* LiGetStageName(int stage);
+ // This function may only be called between LiStartConnection() and LiStopConnection().
+ bool LiGetEstimatedRttInfo(uint32_t* estimatedRtt, uint32_t* estimatedRttVariance);
+ 
++// Apollo protocol extension: request the host to execute the server command at index cmdId
++// (as listed by ServerCommand entries in serverinfo). Returns 0 on success, LI_ERR_UNSUPPORTED
++// if the host can't accept it, or -1 if the control stream isn't connected.
++int LiSendExecServerCmd(uint8_t cmdId);
++
+ // This function queues a relative mouse move event to be sent to the remote server.
+ int LiSendMouseMoveEvent(short deltaX, short deltaY);
+ 

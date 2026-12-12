@@ -87,6 +87,17 @@ lv_obj_t *streaming_scene_create(lv_fragment_t *self, lv_obj_t *parent) {
     lv_obj_add_style(vmouse_label, &controller->overlay_button_label_style, 0);
     lv_label_set_text(vmouse_label, locstr("Virtual Mouse"));
 
+    lv_obj_t *servercmd_btn = lv_btn_create(actions);
+    lv_obj_add_flag(servercmd_btn, LV_OBJ_FLAG_EVENT_BUBBLE);
+    lv_obj_add_style(servercmd_btn, &controller->overlay_button_style, 0);
+    lv_obj_add_style(servercmd_btn, &controller->overlay_button_style_focused, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_bg_color(servercmd_btn, lv_palette_main(LV_PALETTE_DEEP_PURPLE), 0);
+    lv_obj_t *servercmd_label = lv_label_create(servercmd_btn);
+    lv_obj_add_style(servercmd_label, &controller->overlay_button_label_style, 0);
+    lv_label_set_text(servercmd_label, locstr("Server commands"));
+    // Shown only when the host (Apollo) lists server commands for this client
+    lv_obj_add_flag(servercmd_btn, LV_OBJ_FLAG_HIDDEN);
+
     lv_obj_t *actions_spacing = lv_obj_create(actions);
     lv_obj_remove_style_all(actions_spacing);
     lv_obj_set_flex_grow(actions_spacing, 1);
@@ -140,6 +151,7 @@ lv_obj_t *streaming_scene_create(lv_fragment_t *self, lv_obj_t *parent) {
     controller->actions = actions;
     controller->kbd_btn = kbd_btn;
     controller->vmouse_btn = vmouse_btn;
+    controller->servercmd_btn = servercmd_btn;
     controller->quit_btn = exit_btn;
     controller->suspend_btn = suspend_btn;
     controller->stats = stats;

@@ -46,6 +46,11 @@ typedef struct _SERVER_DATA {
     int serverMajorVersion;
     const char *gsVersion;
     PDISPLAY_MODE modes;
+    /** Apollo: names of host-defined server commands, separated by '\n'. NULL if none or unsupported */
+    const char *serverCommands;
+    int serverCommandCount;
+    /** Apollo: host can create a virtual display (VirtualDisplayCapable) */
+    bool virtualDisplayCapable;
     SERVER_INFORMATION serverInfo;
 } SERVER_DATA, *PSERVER_DATA;
 
@@ -68,7 +73,8 @@ void gs_set_device_name(GS_CLIENT hnd, const char *name);
 int gs_get_status(GS_CLIENT hnd, PSERVER_DATA server, const char *address, uint16_t port, bool unsupported);
 
 int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, PSTREAM_CONFIGURATION config, int appId, bool is_gfe, bool sops,
-                 bool localaudio, int gamepad_mask, const char *surround_params);
+                 bool localaudio, int gamepad_mask, const char *surround_params, bool virtual_display,
+                 int scale_factor);
 
 int gs_applist(GS_CLIENT hnd, const SERVER_DATA *server, PAPP_LIST *app_list);
 

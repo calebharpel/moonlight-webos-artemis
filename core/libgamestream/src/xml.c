@@ -80,6 +80,45 @@ int xml_search_ex(char *data, size_t len, const char *node, bool required, char 
     return GS_OK;
 }
 
+struct xml_query_all {
+    struct xml_query query;
+    int count;
+};
+
+static void XMLCALL start_all_element(void *userData, const char *name, const char **atts) {
+    struct xml_query_all *all = (struct xml_query_all *) userData;
+    if (strcmp(all->query.data, name) != 0) {
+        return;
+    }
+    if (all->count > 0) {
+        // Separator between entries; write_cdata only appends while inside a matched element
+        all->query.start++;
+        write_cdata(&all->query, "\n", 1);
+        all->query.start--;
+    }
+    all->count++;
+    all->query.start++;
+}
+
+int xml_search_all(char *data, size_t len, const char *node, char **result, int *count) {
+    struct xml_query_all all = {.query = {.memory = calloc(1, 1), .data = (void *) node}, .count = 0};
+    XML_Parser parser = XML_ParserCreate("UTF-8");
+    XML_SetUserData(parser, &all);
+    XML_SetElementHandler(parser, start_all_element, end_element);
+    XML_SetCharacterDataHandler(parser, write_cdata);
+    if (!XML_Parse(parser, data, (int) len, 1)) {
+        int code = XML_GetErrorCode(parser);
+        const char *error = XML_ErrorString(code);
+        XML_ParserFree(parser);
+        free(all.query.memory);
+        return gs_set_error(GS_INVALID, "XML error %d: %s", code, error);
+    }
+    XML_ParserFree(parser);
+    *result = all.query.memory;
+    *count = all.count;
+    return GS_OK;
+}
+
 int xml_applist(char *data, size_t len, PAPP_LIST *app_list) {
     struct xml_query query = {0};
     XML_Parser parser = XML_ParserCreate("UTF-8");

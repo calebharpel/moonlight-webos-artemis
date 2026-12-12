@@ -32,6 +32,9 @@ PSERVER_DATA serverdata_clone(const SERVER_DATA *src) {
     server->serverMajorVersion = src->serverMajorVersion;
     server->gsVersion = strdup_nullable(src->gsVersion);
     server->modes = display_mode_clone(src->modes);
+    server->serverCommands = strdup_nullable(src->serverCommands);
+    server->serverCommandCount = src->serverCommandCount;
+    server->virtualDisplayCapable = src->virtualDisplayCapable;
     server->serverInfo.address = strdup_nullable(src->serverInfo.address);
     server->serverInfo.rtspSessionUrl = strdup_nullable(src->serverInfo.rtspSessionUrl);
     server->serverInfo.serverInfoAppVersion = strdup_nullable(src->serverInfo.serverInfoAppVersion);
@@ -51,6 +54,7 @@ void serverdata_free(PSERVER_DATA data) {
     free_nullable((void *) data->hostname);
     free_nullable((void *) data->gpuType);
     free_nullable((void *) data->gsVersion);
+    free_nullable((void *) data->serverCommands);
     free_nullable((void *) data->serverInfo.serverInfoAppVersion);
     free_nullable((void *) data->serverInfo.serverInfoGfeVersion);
     free_nullable((void *) data->serverInfo.address);

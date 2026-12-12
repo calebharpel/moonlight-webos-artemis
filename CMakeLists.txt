@@ -186,6 +186,19 @@ else ()
 endif ()
 
 set(BUILD_SHARED_LIBS ${BUILD_SHARED_CORE_LIBS})
+# Apollo server command support for moonlight-common-c, kept as a patch so the submodule can stay upstream
+set(COMMON_C_APOLLO_PATCH ${CMAKE_SOURCE_DIR}/patches/moonlight-common-c-apollo-server-cmd.patch)
+execute_process(COMMAND git apply --reverse --check ${COMMON_C_APOLLO_PATCH}
+        WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/core/moonlight-common-c
+        RESULT_VARIABLE COMMON_C_APOLLO_PATCH_APPLIED OUTPUT_QUIET ERROR_QUIET)
+if (NOT COMMON_C_APOLLO_PATCH_APPLIED EQUAL 0)
+    execute_process(COMMAND git apply ${COMMON_C_APOLLO_PATCH}
+            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/core/moonlight-common-c
+            RESULT_VARIABLE COMMON_C_APOLLO_PATCH_RESULT)
+    if (NOT COMMON_C_APOLLO_PATCH_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to apply ${COMMON_C_APOLLO_PATCH}")
+    endif ()
+endif ()
 add_subdirectory(core/moonlight-common-c)
 
 # moonlight-common-c selects its monotonic clock with #ifdef HAVE_CLOCK_GETTIME, but its own

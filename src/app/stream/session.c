@@ -153,6 +153,33 @@ void session_toggle_vmouse(session_t *session) {
     session_input_set_vmouse_active(&session->input.vmouse, value);
 }
 
+const char *session_server_commands(session_t *session, int *count) {
+    *count = 0;
+    if (session == NULL || session->server == NULL || session->server->serverCommands == NULL) {
+        return NULL;
+    }
+#if FEATURE_EMBEDDED_SHELL
+    if (session->embed) {
+        return NULL;
+    }
+#endif
+    *count = session->server->serverCommandCount;
+    return session->server->serverCommands;
+}
+
+int session_exec_server_command(session_t *session, int index) {
+    int count = 0;
+    if (session_server_commands(session, &count) == NULL || index < 0 || index >= count || index > 255) {
+        return -1;
+    }
+    if (session->state != STREAMING_STREAMING) {
+        return -1;
+    }
+    int ret = LiSendExecServerCmd((uint8_t) index);
+    commons_log_info("Session", "Requested server command %d, result %d", index, ret);
+    return ret;
+}
+
 void session_screen_keyboard_opened(session_t *session) {
     session_input_screen_keyboard_opened(&session->input);
 }
@@ -259,6 +286,8 @@ void session_config_init(app_t *app, session_config_t *config, const SERVER_DATA
     config->touchpad_natural_scroll = app_config->touchpad_natural_scroll;
     config->hardware_mouse = app_config->hardware_mouse;
     config->local_audio = app_config->localaudio;
+    config->virtual_display = app_config->virtual_display;
+    config->scale_factor = app_config->scale_factor;
     config->view_only = app_config->viewonly;
     config->sops = app_config->sops;
     if (app_config->stick_deadzone < 0) {

@@ -39,6 +39,11 @@ int xml_search(char *data, size_t len, const char *node, char **result);
 
 int xml_search_ex(char *data, size_t len, const char *node, bool required, char **result);
 
+/**
+ * Collect the text of every `node` element, joined with '\n'. *result is always allocated on success.
+ */
+int xml_search_all(char *data, size_t len, const char *node, char **result, int *count);
+
 int xml_applist(char *data, size_t len, PAPP_LIST *app_list);
 
 int xml_modelist(char *data, size_t len, PDISPLAY_MODE *mode_list);

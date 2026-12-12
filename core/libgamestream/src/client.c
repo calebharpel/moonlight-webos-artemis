@@ -483,7 +483,8 @@ int gs_applist(GS_CLIENT hnd, const SERVER_DATA *server, PAPP_LIST *list) {
 }
 
 int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, STREAM_CONFIGURATION *config, int appId, bool is_gfe, bool sops,
-                 bool localaudio, int gamepad_mask, const char* surround_params) {
+                 bool localaudio, int gamepad_mask, const char* surround_params, bool virtual_display,
+                 int scale_factor) {
     int ret = GS_OK;
     char *result = NULL;
     HTTP_DATA *data = NULL;
@@ -572,6 +573,11 @@ int gs_start_app(GS_CLIENT hnd, PSERVER_DATA server, STREAM_CONFIGURATION *confi
         append_param(url, sizeof(url), "gcmap", "%d", gamepad_mask);
     }
     if (!is_gfe) {
+        // Apollo extensions. Sunshine and other hosts ignore unknown parameters.
+        append_param(url, sizeof(url), "virtualDisplay", "%d", virtual_display ? 1 : 0);
+        if (scale_factor > 0) {
+            append_param(url, sizeof(url), "scaleFactor", "%d", scale_factor);
+        }
         append_params_raw(url, sizeof(url), LiGetLaunchUrlQueryParameters());
     }
 
@@ -847,6 +853,30 @@ static int load_server_status(GS_CLIENT hnd, PSERVER_DATA server) {
 
         if (xml_modelist(data->memory, data->size, &server->modes) != GS_OK) {
             goto cleanup;
+        }
+
+        // Apollo extensions, all optional. ServerCommand is only listed over HTTPS for permitted clients.
+        {
+            char *commands = NULL;
+            int command_count = 0;
+            if (xml_search_all(data->memory, data->size, "ServerCommand", &commands, &command_count) == GS_OK &&
+                command_count > 0) {
+                free((void *) server->serverCommands);
+                server->serverCommands = commands;
+                server->serverCommandCount = command_count;
+            } else {
+                free(commands);
+                if (secure) {
+                    free((void *) server->serverCommands);
+                    server->serverCommands = NULL;
+                    server->serverCommandCount = 0;
+                }
+            }
+            char *vdisplayText = NULL;
+            if (xml_search(data->memory, data->size, "VirtualDisplayCapable", &vdisplayText) == GS_OK) {
+                server->virtualDisplayCapable = vdisplayText != NULL && strcmp(vdisplayText, "true") == 0;
+            }
+            free(vdisplayText);
         }
 
         // These fields are present on all version of GFE that this client supports
