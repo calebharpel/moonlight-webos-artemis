@@ -6,6 +6,8 @@ execute_process(COMMAND git describe --tags --abbrev=0 WORKING_DIRECTORY ${CMAKE
 if (MOONLIGHT_VERSION)
     string(STRIP "${MOONLIGHT_VERSION}" MOONLIGHT_VERSION)
     string(SUBSTRING "${MOONLIGHT_VERSION}" 1 -1 MOONLIGHT_VERSION)
+    # Fork tags look like v1.6.37-apollo.1; CMake and webOS only accept the numeric part
+    string(REGEX MATCH "^[0-9]+\\.[0-9]+\\.[0-9]+" MOONLIGHT_VERSION "${MOONLIGHT_VERSION}")
 else ()
     execute_process(COMMAND curl -s "https://api.github.com/repos/mariotaku/moonlight-tv/releases/latest"
             OUTPUT_VARIABLE MOONLIGHT_LATEST_RELEASE ERROR_QUIET)

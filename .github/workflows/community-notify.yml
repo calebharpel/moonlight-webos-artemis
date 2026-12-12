@@ -6,6 +6,8 @@ on:
 
 jobs:
   send-notify:
+    # Upstream's Discord webhook; nothing to notify from forks
+    if: github.repository == 'mariotaku/moonlight-tv'
     runs-on: ubuntu-latest
     steps:
       - name: Manipulate Event
